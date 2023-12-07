@@ -16,3 +16,22 @@ Real **Next.js 16.4.6 App Router** static frontend, **NestJS 11** controllers an
 
 ## Run
 
+Node 20.19+ / Node 22 recommended. Python 3 is needed for InvoiceForge's independent money oracle.
+
+```sh
+npm ci
+npm run build
+npm start
+# http://localhost:4024/apps/audittrail-starter/
+```
+
+Without DATABASE_URL this uses an in-memory PGlite PostgreSQL demo. DATABASE_PATH may point to a writable persistent portable data directory. The aggregate Workbench keeps only two heavy demos alive; LRU eviction resets in-memory data. That policy is not durable hosting.
+
+Browser APIs use same-origin relative URLs; the service binds `0.0.0.0`, port `4024` or PORT. CSS, SVG and Next assets are local. Inline Next bootstrap scripts use CSP hashes derived from web-export; restart after rebuilding the export. No CDN scripts, fonts or image dependencies.
+
+## Authentication
+
+The selector lists seeded demo accounts. Default password: `demo-progress2023`, or DEMO_PASSWORD before the first seed. Password changes do not rotate existing database hashes automatically. Scrypt password hashes, opaque one-hour HttpOnly/SameSite sessions, Origin checks, required non-bearer mutation headers and role checks protect the showcase. Production mode requires explicit DEMO_AUTH_ENABLED=true, which opts into demo identity—not production readiness. No external SSO, account registration or secret vault is wired.
+
+## Verification
+

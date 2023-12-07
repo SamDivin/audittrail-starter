@@ -53,3 +53,22 @@ npm audit --audit-level=moderate
 Append-only is a guarantee against the application role, not a hostile database owner/superuser or compromised migration credential. A compromised application DB connection could supply false app.actor_id context; db_principal still identifies the actual login. Actor identity is therefore an authenticated application assertion, not a cryptographic attestation of an individual. Illustrative policy records do not alter the seeded demo login roles. No external SIEM, WORM storage, hash-chain/PKI proof, PII retention/redaction process or compliance certification is implemented. Business mutations and evidence are atomic, but reads are not independently audited in this starter. Reviewed migrations, owner credential isolation, backup/restore and security/load review are deployment work.
 
 Docker/Compose manifests are provided but were **not executed** in this sandbox. Rebuild the checked-in frontend export before packaging frontend changes. Provision production identity, reviewed schema migrations, a least-privilege runtime role, TLS, secret management, backup/restore drills, monitoring and independent load/security testing before using real data. The provided schema initialization is a demonstration bootstrap, not a production migration history.
+
+**Publication:** Pending renewed authentication. Planned personal owner `SamDivin`, visibility **Public**. No organization, Q4 remote, historical commit graph, PR or Issue has been created by this batch.
+
+## Real PostgreSQL provisioning — separate owner and app login
+
+The application intentionally refuses a database-owner/superuser connection. Create an empty, dedicated database using your migration administrator. Set URL-encoded credentials in two distinct connection strings:
+
+```sh
+export DATABASE_URL='postgresql://audit_app:app-secret@localhost:5432/audittrail'
+MIGRATION_DATABASE_URL='postgresql://migration_owner:owner-secret@localhost:5432/audittrail' npm run migrate
+# Do not pass MIGRATION_DATABASE_URL to the normal application process.
+DEMO_AUTH_ENABLED=true NODE_ENV=production npm start
+```
+
+The migration command creates a safe restricted login if missing, bootstraps schema/demo identities, installs SECURITY DEFINER audit triggers and applies grants. It does not silently rotate an existing role password or remove existing role memberships; review them deliberately. Runtime startup checks the effective audit write permissions, superuser/elevated flags, schema CREATE, owner membership and ability to set session_replication_role. The runtime role is not granted CREATE ROLE/DATABASE, audit INSERT/UPDATE/DELETE/TRUNCATE, table ownership or direct trigger-function EXECUTE.
+
+For the provided Compose, generate **distinct hex secrets** (for example with `openssl rand -hex 24`) for DB_PASSWORD and APP_DB_PASSWORD. Hex avoids connection-URL interpolation ambiguity. Set DEMO_PASSWORD separately, then run `docker compose up --build`. A one-shot migration service receives owner credentials; the app service receives only the restricted connection. Compose was not executed here. Use an actual secret manager/TLS and a reviewed migration process in production, not environment files committed to source.
+
+The `test:postgres` runner needs CREATE DATABASE/ROLE on ADMIN_DATABASE_URL only for provisioning and cleanup. It runs the actual tests using a newly created non-owner login with a random ephemeral password; no credential is saved in the repository or test report.

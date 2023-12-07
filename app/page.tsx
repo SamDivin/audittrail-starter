@@ -142,3 +142,148 @@ export default function Page() {
                     />
                     <path
                       d="M43 61l13 13 25-30"
+                      fill="none"
+                      stroke="#c5daf0"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+                <h2>
+                  History is for reading.
+                  <br />
+                  Not rewriting.
+                </h2>
+                <p className="muted">
+                  The application role can change controls—but cannot forge,
+                  modify, delete or truncate their audit trail.
+                </p>
+                <div className="privilege-list">
+                  {[
+                    ["INSERT", data.security.can_insert],
+                    ["UPDATE", data.security.can_update],
+                    ["DELETE", data.security.can_delete],
+                    ["TRUNCATE", data.security.can_truncate],
+                  ].map(([name, allowed]) => (
+                    <div className="row" key={String(name)}>
+                      <span>{name}</span>
+                      <b>{allowed ? "⚠ ALLOWED" : "REVOKED ↗"}</b>
+                    </div>
+                  ))}
+                </div>
+                <small className="role-name">ROLE / {data.security.role}</small>
+              </section>
+              <section className="card">
+                <span className="eyebrow">EVIDENCE YOU CAN TAKE WITH YOU</span>
+                <h2>A portable paper trail.</h2>
+                <p className="muted">
+                  CSV contains before/after snapshots, structured diffs and
+                  request metadata. Formula-like text is neutralized.
+                </p>
+                <a
+                  className="cta"
+                  aria-disabled={!["ADMIN", "AUDITOR"].includes(s.user.role)}
+                  href={
+                    ["ADMIN", "AUDITOR"].includes(s.user.role)
+                      ? "/apps/audittrail-starter/api/export.csv" +
+                        (actor ? "?actor=" + encodeURIComponent(actor) : "")
+                      : undefined
+                  }
+                >
+                  Download evidence CSV
+                  <Arrow />
+                </a>
+                <p className="disclaimer">
+                  Admins and auditors can export the latest 40 filtered events.
+                  Use the cursor API for earlier evidence.
+                </p>
+              </section>
+            </aside>
+            <section className="stack">
+              <article className="card event-card">
+                <div className="card-head">
+                  <div>
+                    <span className="eyebrow">THE CHANGE REGISTER</span>
+                    <h2>A clear account of every step.</h2>
+                  </div>
+                  <button
+                    className="chip"
+                    disabled={s.busy}
+                    onClick={() => void s.action(load)}
+                  >
+                    Refresh ↻
+                  </button>
+                </div>
+                <div className="event-filters">
+                  <label className="field">
+                    Actor
+                    <select
+                      value={actor}
+                      onChange={(e) => {
+                        setActor(e.target.value);
+                        setSelected(null);
+                      }}
+                    >
+                      <option value="">Everyone</option>
+                      {Array.from(
+                        new Set<string>(
+                          events.map((v: any) => String(v.actor_id)),
+                        ),
+                      ).map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    Find an entity
+                    <input
+                      placeholder="payments.daily_limit…"
+                      value={entity}
+                      onChange={(e) => {
+                        setEntity(e.target.value);
+                        setSelected(null);
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="event-stream">
+                  {shown.map((e: any) => (
+                    <button
+                      className={
+                        "event-row " +
+                        (String(focusEvent?.seq) === String(e.seq)
+                          ? "chosen"
+                          : "")
+                      }
+                      key={String(e.seq)}
+                      onClick={() => setSelected(e)}
+                    >
+                      <span
+                        className={"event-icon " + e.operation.toLowerCase()}
+                      >
+                        {e.operation === "INSERT"
+                          ? "+"
+                          : e.operation === "DELETE"
+                            ? "−"
+                            : "↗"}
+                      </span>
+                      <span className="event-content">
+                        <span className="row">
+                          <b>{e.entity_id}</b>
+                          <small>#{e.seq}</small>
+                        </span>
+                        <span>
+                          {e.actor_id} <i>·</i> {e.operation.toLowerCase()}{" "}
+                          <i>·</i>{" "}
+                          {new Date(e.occurred_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            second: "2-digit",
+                          })}
+                        </span>
+                        <code>{e.correlation_id.slice(0, 18)}…</code>
+                      </span>
+                      <span className="event-chevron">↗</span>
+                    </button>
+                  ))}

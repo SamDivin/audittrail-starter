@@ -287,3 +287,148 @@ export default function Page() {
                       <span className="event-chevron">↗</span>
                     </button>
                   ))}
+                </div>
+                {!shown.length && (
+                  <div className="empty">
+                    No matching events in the current window.
+                  </div>
+                )}
+                <div className="row">
+                  <small className="muted">
+                    Committed events only. Rolled-back changes leave no false
+                    history.
+                  </small>
+                  {events.length > 0 && (
+                    <button
+                      className="chip"
+                      disabled={s.busy}
+                      onClick={() =>
+                        void s.action(async () => {
+                          const r = await s.api(
+                            "events?before=" + events[events.length - 1].seq,
+                          );
+                          setData({ ...data, events: r.events });
+                          setSelected(null);
+                        })
+                      }
+                    >
+                      Earlier events ←
+                    </button>
+                  )}
+                </div>
+              </article>
+              {focusEvent && (
+                <article className="card diff-card">
+                  <div className="card-head">
+                    <div>
+                      <span className="eyebrow">
+                        EVIDENCE INSPECTOR / #{focusEvent.seq}
+                      </span>
+                      <h2>Before. After. No guesswork.</h2>
+                    </div>
+                    <span className="pill">{focusEvent.operation}</span>
+                  </div>
+                  <div className="diff-grid">
+                    <div className="before">
+                      <span className="eyebrow">− BEFORE</span>
+                      <pre>{pretty(focusEvent.before_data?.value ?? null)}</pre>
+                    </div>
+                    <div className="after">
+                      <span className="eyebrow">+ AFTER</span>
+                      <pre>{pretty(focusEvent.after_data?.value ?? null)}</pre>
+                    </div>
+                  </div>
+                  <details className="structured-diff">
+                    <summary>Structured JSON diff</summary>
+                    <pre>{pretty(focusEvent.diff)}</pre>
+                  </details>
+                  <div className="request-facts">
+                    <div>
+                      <span>ACTOR / DB LOGIN</span>
+                      <b>{focusEvent.actor_id}</b>
+                      <code>{focusEvent.db_principal}</code>
+                    </div>
+                    <div>
+                      <span>REQUEST ADDRESS</span>
+                      <b>{focusEvent.ip}</b>
+                      <small>{focusEvent.user_agent}</small>
+                    </div>
+                    <div>
+                      <span>CORRELATION ID</span>
+                      <code>{focusEvent.correlation_id}</code>
+                      <small>
+                        {new Date(focusEvent.occurred_at).toISOString()}
+                      </small>
+                    </div>
+                  </div>
+                </article>
+              )}
+            </section>
+            <aside className="stack">
+              <section className="card">
+                <span className="eyebrow">
+                  {canWrite ? "THE CONTROL DESK" : "READ-ONLY AUDITOR SESSION"}
+                </span>
+                <h2>Make a considered change.</h2>
+                <label className="field">
+                  Managed record
+                  <select
+                    value={record}
+                    onChange={(e) => setRecord(e.target.value)}
+                  >
+                    {records.map((r: any) => (
+                      <option
+                        key={r.kind + ":" + r.id}
+                        value={r.kind + ":" + r.id}
+                      >
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {active ? (
+                  <>
+                    <div className="row">
+                      <span className="pill">v{active.version}</span>
+                      <span className="muted">
+                        {active.kind === "settings"
+                          ? "Configuration"
+                          : "Access policy"}
+                      </span>
+                    </div>
+                    <label className="field">
+                      New value · JSON
+                      <textarea
+                        value={value}
+                        onChange={(e) => setValue(e.target.value)}
+                        rows={7}
+                        spellCheck={false}
+                      />
+                    </label>
+                    {active.id !== "feature.instant_payouts" && (
+                      <label className="checkline">
+                        <input
+                          type="checkbox"
+                          checked={batch}
+                          disabled={!canWrite}
+                          onChange={(e) => setBatch(e.target.checked)}
+                        />
+                        <span>
+                          Include an instant-payout toggle in the same
+                          changeset.
+                        </span>
+                      </label>
+                    )}
+                    <button
+                      className="cta"
+                      disabled={
+                        s.busy ||
+                        !canWrite ||
+                        (active.kind === "access_policies" &&
+                          s.user.role !== "ADMIN")
+                      }
+                      onClick={() =>
+                        void s.action(async () => {
+                          const operations = [
+                            {
+                              kind: active.kind,

@@ -432,3 +432,148 @@ export default function Page() {
                           const operations = [
                             {
                               kind: active.kind,
+                              id: active.id,
+                              value: JSON.parse(value),
+                              expectedVersion: active.version,
+                            },
+                          ];
+                          if (
+                            batch &&
+                            active.id !== "feature.instant_payouts"
+                          ) {
+                            const flag = data.settings.find(
+                              (r: any) => r.id === "feature.instant_payouts",
+                            );
+                            if (flag)
+                              operations.push({
+                                kind: "settings",
+                                id: flag.id,
+                                value: { enabled: !flag.value.enabled },
+                                expectedVersion: flag.version,
+                              });
+                          }
+                          const r = await s.api("changesets", { operations });
+                          await load();
+                          setSelected(null);
+                          s.setMessage(
+                            "Change committed with correlation " +
+                              r.correlationId +
+                              ". The database captured its audit evidence.",
+                          );
+                        })
+                      }
+                    >
+                      Commit audited change
+                      <Arrow />
+                    </button>
+                    {s.user.role === "ADMIN" && (
+                      <button
+                        className="text-action"
+                        disabled={s.busy}
+                        onClick={() =>
+                          void s.action(async () => {
+                            await s.api(
+                              "records/" +
+                                active.kind +
+                                "/" +
+                                encodeURIComponent(active.id),
+                              { expectedVersion: active.version },
+                              "DELETE",
+                            );
+                            setRecord("settings:payments.daily_limit");
+                            await load();
+                            setSelected(null);
+                            s.setMessage(
+                              "Control removed. Its before-state remains in the audit register.",
+                            );
+                          })
+                        }
+                      >
+                        Remove this control · audited
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="empty">
+                    Choose an existing control or create one below.
+                  </div>
+                )}
+                <p className="disclaimer">
+                  Authenticated actor and generated correlation ID are attached
+                  by the server—not accepted from this JSON editor. Policies
+                  here are illustrative controls, not the demo login roles.
+                </p>
+              </section>
+              {tab === "Controls" && s.user.role === "ADMIN" && (
+                <section className="card">
+                  <span className="eyebrow">
+                    CREATE A CONFIGURATION CONTROL
+                  </span>
+                  <label className="field">
+                    Record key
+                    <input
+                      value={newId}
+                      onChange={(e) => setNewId(e.target.value)}
+                      placeholder="feature.review_mode"
+                    />
+                  </label>
+                  <label className="field">
+                    Human-readable label
+                    <input
+                      value={label}
+                      onChange={(e) => setLabel(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="cta"
+                    disabled={s.busy || !newId || !label}
+                    onClick={() =>
+                      void s.action(async () => {
+                        await s.api("records", {
+                          kind: "settings",
+                          id: newId,
+                          label,
+                          value: { enabled: false },
+                        });
+                        setRecord("settings:" + newId);
+                        setNewId("");
+                        setLabel("");
+                        await load();
+                        setSelected(null);
+                        s.setMessage(
+                          "New control created with an INSERT audit event.",
+                        );
+                      })
+                    }
+                  >
+                    Create & record
+                    <Arrow />
+                  </button>
+                </section>
+              )}
+              <section className="card red-flag-card">
+                <span className="eyebrow">AN IMPORTANT TRUST BOUNDARY</span>
+                <h2>
+                  Append-only.
+                  <br />
+                  Not owner-proof.
+                </h2>
+                <p>
+                  A database owner or superuser can alter protections. This
+                  guarantee applies to the restricted application role, not a
+                  hostile database administrator.
+                </p>
+                <span className="safety-mark">↳</span>
+              </section>
+            </aside>
+          </div>
+          <footer className="foot">
+            <span>AUDIT.TRAIL / DECISIONS DESERVE A MEMORY</span>
+            <span>24 / 48 · NESTJS + POSTGRESQL TRIGGERS + GRANTS</span>
+            <span>DEMO GOVERNANCE · REVIEW BEFORE DEPLOYMENT</span>
+          </footer>
+        </>
+      )}
+    </main>
+  );
+}

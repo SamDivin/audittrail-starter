@@ -15,3 +15,12 @@ services:
     build: .
     command: ["npm", "run", "migrate"]
     environment:
+      MIGRATION_DATABASE_URL: postgresql://progression:${DB_PASSWORD}@database:5432/audittrail
+      DATABASE_URL: postgresql://audit_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD to a different hex secret}@database:5432/audittrail
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
+    depends_on:
+      database:
+        condition: service_healthy
+  app:
+    build: .
+    ports: ["4024:4024"]

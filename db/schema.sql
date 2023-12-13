@@ -9,3 +9,8 @@ BEGIN
  IF TG_OP='UPDATE' THEN IF OLD.id<>NEW.id THEN RAISE EXCEPTION 'ENTITY_ID_IMMUTABLE'; END IF; IF NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'VERSION_MUST_INCREMENT'; END IF; END IF;
  old_json=CASE WHEN TG_OP='INSERT' THEN NULL ELSE to_jsonb(OLD) END;new_json=CASE WHEN TG_OP='DELETE' THEN NULL ELSE to_jsonb(NEW) END;
  SELECT COALESCE(jsonb_object_agg(k,jsonb_build_object('before',old_json->k,'after',new_json->k)),'{}'::jsonb) INTO changes FROM (SELECT jsonb_object_keys(COALESCE(old_json,'{}'::jsonb)||COALESCE(new_json,'{}'::jsonb)) AS k) keys WHERE (old_json->k) IS DISTINCT FROM (new_json->k);
+ INSERT INTO public.audit_entries(entity_type,entity_id,operation,actor_id,db_principal,ip,user_agent,correlation_id,before_data,after_data,diff) VALUES(TG_TABLE_NAME,COALESCE(new_json->>'id',old_json->>'id'),TG_OP,actor,session_user,COALESCE(current_setting('app.ip',true),''),COALESCE(current_setting('app.user_agent',true),''),cid::uuid,old_json,new_json,changes);
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS settings_audit ON settings;CREATE TRIGGER settings_audit AFTER INSERT OR UPDATE OR DELETE ON settings FOR EACH ROW EXECUTE FUNCTION capture_record_change();
+DROP TRIGGER IF EXISTS policies_audit ON access_policies;CREATE TRIGGER policies_audit AFTER INSERT OR UPDATE OR DELETE ON access_policies FOR EACH ROW EXECUTE FUNCTION capture_record_change();

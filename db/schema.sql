@@ -14,3 +14,9 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS settings_audit ON settings;CREATE TRIGGER settings_audit AFTER INSERT OR UPDATE OR DELETE ON settings FOR EACH ROW EXECUTE FUNCTION capture_record_change();
 DROP TRIGGER IF EXISTS policies_audit ON access_policies;CREATE TRIGGER policies_audit AFTER INSERT OR UPDATE OR DELETE ON access_policies FOR EACH ROW EXECUTE FUNCTION capture_record_change();
+CREATE OR REPLACE FUNCTION protect_audit_entry() RETURNS TRIGGER LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN RAISE EXCEPTION 'AUDIT_ENTRY_IMMUTABLE'; END $$;
+DROP TRIGGER IF EXISTS audit_entry_guard ON audit_entries;CREATE TRIGGER audit_entry_guard BEFORE UPDATE OR DELETE ON audit_entries FOR EACH ROW EXECUTE FUNCTION protect_audit_entry();
+REVOKE ALL ON FUNCTION capture_record_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION protect_audit_entry() FROM PUBLIC;
+REVOKE ALL ON TABLE audit_entries FROM PUBLIC;
+REVOKE ALL ON SEQUENCE audit_entries_seq_seq FROM PUBLIC;

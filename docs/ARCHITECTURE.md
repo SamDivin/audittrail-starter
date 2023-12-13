@@ -11,3 +11,9 @@ Local Next.js export → real NestJS route/controller → session/role and stric
 - A hardened SECURITY DEFINER trigger function writes to the fully qualified audit table; its direct EXECUTE permission is revoked from PUBLIC and the app role. The migration owner is separate from the application login, and the normal API never requires migration credentials.
 - Actor/entity filters and keyset sequence cursors support review. CSV exports carry before/after/diff and metadata, neutralizing formula-like leading text. Current exports are bounded to 40 events per cursor/filter page, not an unbounded archive dump.
 - PGlite preview uses SET LOCAL ROLE inside every transaction and clearly labels its owner-backed preview mode. Real PostgreSQL tests create a random **LOGIN** role with no elevated capabilities and assert current_user/session_user match it; privilege denial is tested using that connection, not by running a trigger as owner.
+
+## Boundaries
+
+Append-only is a guarantee against the application role, not a hostile database owner/superuser or compromised migration credential. A compromised application DB connection could supply false app.actor_id context; db_principal still identifies the actual login. Actor identity is therefore an authenticated application assertion, not a cryptographic attestation of an individual. Illustrative policy records do not alter the seeded demo login roles. No external SIEM, WORM storage, hash-chain/PKI proof, PII retention/redaction process or compliance certification is implemented. Business mutations and evidence are atomic, but reads are not independently audited in this starter. Reviewed migrations, owner credential isolation, backup/restore and security/load review are deployment work.
+
+## Shared operational limits

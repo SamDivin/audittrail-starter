@@ -24,3 +24,12 @@ services:
   app:
     build: .
     ports: ["4024:4024"]
+    environment:
+      DATABASE_URL: postgresql://audit_app:${APP_DB_PASSWORD}@database:5432/audittrail
+      DEMO_AUTH_ENABLED: 'true'
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  database:

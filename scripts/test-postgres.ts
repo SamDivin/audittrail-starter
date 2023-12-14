@@ -24,3 +24,16 @@ let code = 1,
 try {
   const q = await admin.query(
     "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L',$1::text,$2::text) AS sql",
+    [role, password],
+  );
+  await admin.query(q.rows[0].sql);
+  createdRole = true;
+  await admin.query("CREATE DATABASE " + name);
+  createdDb = true;
+  const owner = await openDatabase(ownerUrl.toString());
+  try {
+    await bootstrapDatabase(owner, role);
+  } finally {
+    await owner.close();
+  }
+  const env: NodeJS.ProcessEnv = {

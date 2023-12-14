@@ -11,3 +11,16 @@ if (!raw)
 const admin = new pg.Pool({ connectionString: raw, max: 1 }),
   suffix = crypto.randomBytes(6).toString("hex"),
   name = "test_audit_" + suffix,
+  role = "audit_app_" + suffix,
+  password = crypto.randomBytes(24).toString("hex"),
+  ownerUrl = new URL(raw);
+ownerUrl.pathname = "/" + name;
+const appUrl = new URL(ownerUrl);
+appUrl.username = role;
+appUrl.password = password;
+let code = 1,
+  createdDb = false,
+  createdRole = false;
+try {
+  const q = await admin.query(
+    "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L',$1::text,$2::text) AS sql",

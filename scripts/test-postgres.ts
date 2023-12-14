@@ -37,3 +37,16 @@ try {
     await owner.close();
   }
   const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    DATABASE_URL: appUrl.toString(),
+    EXPECTED_APP_ROLE: role,
+  };
+  delete env.MIGRATION_DATABASE_URL;
+  const result = spawnSync("npm", ["test"], { stdio: "inherit", env });
+  code = result.status ?? 1;
+} finally {
+  if (createdDb) await admin.query("DROP DATABASE " + name + " WITH (FORCE)");
+  if (createdRole) await admin.query("DROP ROLE " + role);
+  await admin.end();
+}
+process.exitCode = code;

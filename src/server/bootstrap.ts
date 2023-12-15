@@ -12,3 +12,17 @@ export const USERS: Principal[] = [
 export function safeRole(role: string) {
   if (!/^[a-z][a-z0-9_]{2,62}$/.test(role))
     throw Error("Use a safe lowercase PostgreSQL role name");
+  return '"' + role + '"';
+}
+export async function bootstrapDatabase(owner: Database, role: string) {
+  const qrole = safeRole(role);
+  await prepareIdentity(owner, USERS);
+  await owner.exec(
+    fs.readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "../../db/schema.sql",
+      ),
+      "utf8",
+    ),
+  );

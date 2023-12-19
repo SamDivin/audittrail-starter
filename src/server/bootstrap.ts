@@ -26,3 +26,17 @@ export async function bootstrapDatabase(owner: Database, role: string) {
       "utf8",
     ),
   );
+  await owner.transaction(async (tx) => {
+    await tx.query(
+      "SELECT set_config('app.actor_id','system:bootstrap',true),set_config('app.correlation_id',$1,true),set_config('app.ip','local',true),set_config('app.user_agent','reviewed bootstrap',true)",
+      [crypto.randomUUID()],
+    );
+    for (const [id, label, value] of [
+      ["payments.daily_limit", "Daily payout limit", { amountRwf: 250000 }],
+      ["feature.instant_payouts", "Instant payouts", { enabled: false }],
+      ["security.session_minutes", "Session duration", { minutes: 60 }],
+    ])
+      await tx.query(
+        "INSERT INTO settings(id,label,value) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [id, label, JSON.stringify(value)],
+      );

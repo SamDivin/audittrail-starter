@@ -66,3 +66,71 @@ export async function createService(injected?: Database) {
     permissions.can_update ||
     permissions.can_delete ||
     permissions.can_insert ||
+    permissions.can_truncate ||
+    permissions.can_create ||
+    permissions.superuser ||
+    permissions.privileged_role ||
+    permissions.owner_membership ||
+    permissions.can_disable_audit
+  ) {
+    await db.close();
+    if (owner) await owner.close();
+    throw Error(
+      "AUDIT_APP_ROLE_IS_NOT_RESTRICTED: migrate with an owner, run with a non-owner application login",
+    );
+  }
+  async function context(tx: Tx, c: Context) {
+    const cid = String(c.res.getHeader("X-Correlation-Id"));
+    await tx.query(
+      "SELECT set_config('app.actor_id',$1,true),set_config('app.correlation_id',$2,true),set_config('app.ip',$3,true),set_config('app.user_agent',$4,true)",
+      [
+        c.user.id,
+        cid,
+        c.req.ip ?? "unknown",
+        String(c.req.headers["user-agent"] ?? "").slice(0, 256),
+      ],
+    );
+    return cid;
+  }
+  async function events(query: unknown) {
+    const q = z
+      .object({
+        before: z
+          .string()
+          .regex(/^\d{1,18}$/)
+          .optional(),
+        actor: z.string().max(100).optional(),
+        entity: z.string().max(100).optional(),
+      })
+      .strict()
+      .parse(query);
+    return (
+      await db.query(
+        "SELECT * FROM audit_entries WHERE ($1::bigint IS NULL OR seq<$1::bigint) AND ($2::text IS NULL OR actor_id=$2) AND ($3::text IS NULL OR entity_id=$3) ORDER BY seq DESC LIMIT 40",
+        [q.before ?? null, q.actor ?? null, q.entity ?? null],
+      )
+    ).rows;
+  }
+  const routes: Route[] = [
+    {
+      method: "GET",
+      path: "workspace",
+      handle: async () => ({
+        settings: (await db.query("SELECT * FROM settings ORDER BY id")).rows,
+        policies: (await db.query("SELECT * FROM access_policies ORDER BY id"))
+          .rows,
+        events: await events({}),
+        security: await capabilities(),
+      }),
+    },
+    {
+      method: "GET",
+      path: "events",
+      handle: async ({ req }) => ({ events: await events(req.query) }),
+    },
+    {
+      method: "POST",
+      path: "changesets",
+      roles: ["ADMIN", "EDITOR"],
+      handle: async (c) => {
+        const d = z

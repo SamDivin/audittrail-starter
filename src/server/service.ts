@@ -134,3 +134,71 @@ export async function createService(injected?: Database) {
       roles: ["ADMIN", "EDITOR"],
       handle: async (c) => {
         const d = z
+          .object({ operations: z.array(Operation).min(1).max(8) })
+          .strict()
+          .parse(c.req.body);
+        if (
+          new Set(d.operations.map((v) => v.kind + ":" + v.id)).size !==
+          d.operations.length
+        )
+          fail(400, "DUPLICATE_OPERATION");
+        if (
+          c.user.role !== "ADMIN" &&
+          d.operations.some((o) => o.kind === "access_policies")
+        )
+          fail(403, "ADMIN_POLICY_ACCESS_REQUIRED");
+        d.operations.sort((a, b) =>
+          (a.kind + a.id).localeCompare(b.kind + b.id),
+        );
+        return db.transaction(async (tx) => {
+          const correlationId = await context(tx, c);
+          for (const op of d.operations) {
+            const q = await tx.query(
+              `UPDATE ${op.kind} SET value=$1,version=version+1,updated_at=clock_timestamp() WHERE id=$2 AND version=$3 RETURNING id`,
+              [JSON.stringify(op.value), op.id, op.expectedVersion],
+            );
+            if (!q.rows.length)
+              fail(409, "VERSION_CONFLICT_CHANGESET_ROLLED_BACK");
+          }
+          return { correlationId, updated: d.operations.length };
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "records",
+      roles: ["ADMIN"],
+      handle: async (c) => {
+        const d = z
+          .object({
+            kind: Kind,
+            id: z.string().regex(/^[a-z][a-z0-9_.-]{2,79}$/),
+            label: z.string().trim().min(3).max(120),
+            value: Value,
+          })
+          .strict()
+          .parse(c.req.body);
+        return db.transaction(async (tx) => {
+          const correlationId = await context(tx, c);
+          await tx.query(
+            `INSERT INTO ${d.kind}(id,label,value) VALUES($1,$2,$3)`,
+            [d.id, d.label, JSON.stringify(d.value)],
+          );
+          return { id: d.id, correlationId };
+        });
+      },
+    },
+    {
+      method: "DELETE",
+      path: "records/:kind/:id",
+      roles: ["ADMIN"],
+      handle: async (c) => {
+        const kind = Kind.parse(c.req.params.kind),
+          d = z
+            .object({ expectedVersion: z.number().int().positive() })
+            .strict()
+            .parse(c.req.body);
+        return db.transaction(async (tx) => {
+          const correlationId = await context(tx, c),
+            r = await tx.query(
+              `DELETE FROM ${kind} WHERE id=$1 AND version=$2 RETURNING id`,

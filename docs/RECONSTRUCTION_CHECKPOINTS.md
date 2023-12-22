@@ -92,3 +92,7 @@ Generated retrospective labels, not contemporaneous work reports. Intermediate t
 - 88: 2023-12-20T15:46:06+02:00 — generated curriculum checkpoint
 - 89: 2023-12-21T19:48:04+02:00 — generated curriculum checkpoint
 - 90: 2023-12-21T20:04:33+02:00 — generated curriculum checkpoint
+- 91: 2023-12-21T20:05:55+02:00 — generated curriculum checkpoint
+- 92: 2023-12-21T20:27:36+02:00 — generated curriculum checkpoint
+- 93: 2023-12-21T21:40:31+02:00 — generated curriculum checkpoint
+- 94: 2023-12-22T20:12:05+02:00 — generated curriculum checkpoint

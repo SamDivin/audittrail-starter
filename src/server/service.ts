@@ -202,3 +202,71 @@ export async function createService(injected?: Database) {
           const correlationId = await context(tx, c),
             r = await tx.query(
               `DELETE FROM ${kind} WHERE id=$1 AND version=$2 RETURNING id`,
+              [String(c.req.params.id), d.expectedVersion],
+            );
+          if (!r.rows.length) fail(409, "VERSION_CONFLICT");
+          return { removed: true, correlationId };
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "export.csv",
+      roles: ["ADMIN", "AUDITOR"],
+      handle: async ({ req, res }) => {
+        const rows = await events(req.query);
+        const cell = (v: unknown) => {
+          let s = typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+          if (/^[=+\-@\t\r\n]/.test(s)) s = "'" + s;
+          return '"' + s.replaceAll('"', '""') + '"';
+        };
+        const keys = [
+          "seq",
+          "actor_id",
+          "db_principal",
+          "entity_type",
+          "entity_id",
+          "operation",
+          "correlation_id",
+          "ip",
+          "user_agent",
+          "occurred_at",
+          "before_data",
+          "after_data",
+          "diff",
+        ];
+        res
+          .type("text/csv")
+          .setHeader(
+            "Content-Disposition",
+            'attachment; filename="audit-evidence.csv"',
+          );
+        res.send(
+          "\uFEFF" +
+            [
+              keys.map(cell).join(","),
+              ...rows.map((r) =>
+                keys.map((k) => cell((r as any)[k])).join(","),
+              ),
+            ].join("\r\n"),
+        );
+      },
+    },
+  ];
+  const result = await runtime({
+    db,
+    root: ROOT,
+    slug: "audittrail-starter",
+    users: USERS,
+    routes,
+    bootstrap: false,
+  });
+  return {
+    ...result,
+    db,
+    dispose: async () => {
+      await result.dispose();
+      if (owner) await owner.close();
+    },
+  };
+}

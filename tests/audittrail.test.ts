@@ -53,3 +53,59 @@ it("runs with a non-owner application role that cannot rewrite, forge, truncate 
     "can_disable_audit",
   ])
     expect(security[k]).toBe(false);
+  if (process.env.EXPECTED_APP_ROLE) {
+    expect(security.role).toBe(process.env.EXPECTED_APP_ROLE);
+    expect(security.login).toBe(process.env.EXPECTED_APP_ROLE);
+  }
+  const member = await service.db.query<any>(
+    "SELECT pg_has_role(current_user,tableowner,'MEMBER') AS owns FROM pg_tables WHERE tablename='audit_entries'",
+  );
+  expect(member.rows[0].owns).toBe(false);
+  for (const sql of [
+    "UPDATE audit_entries SET actor_id='forged'",
+    "DELETE FROM audit_entries",
+    "TRUNCATE audit_entries",
+    "INSERT INTO audit_entries(entity_type) VALUES('forged')",
+    "ALTER TABLE audit_entries DISABLE TRIGGER ALL",
+  ])
+    await expect(service.db.exec(sql)).rejects.toThrow(
+      /permission denied|must be owner/,
+    );
+});
+it("captures actor, actual DB principal, IP, user agent, generated correlation and structured before/after diff", async () => {
+  const r = await setting("payments.daily_limit"),
+    before = await count();
+  const change = await ops(
+    [
+      {
+        kind: "settings",
+        id: r.id,
+        value: { amountRwf: 300000 },
+        expectedVersion: r.version,
+      },
+    ],
+    "ines",
+  )
+    .set("User-Agent", "=FORMULA test agent")
+    .set("X-Correlation-Id", "attacker-chosen")
+    .set("X-Forwarded-For", "198.51.100.42");
+  expect(change.status).toBe(201);
+  const events = (await get("events?actor=ines&entity=payments.daily_limit"))
+    .body.events;
+  expect(events[0].actor_id).toBe("ines");
+  expect(events[0].before_data.value.amountRwf).toBe(250000);
+  expect(events[0].after_data.value.amountRwf).toBe(300000);
+  expect(events[0].diff.value.before.amountRwf).toBe(250000);
+  expect(events[0].correlation_id).toBe(change.headers["x-correlation-id"]);
+  expect(events[0].correlation_id).not.toBe("attacker-chosen");
+  expect(events[0].user_agent).toBe("=FORMULA test agent");
+  expect(events[0].ip).not.toBe("198.51.100.42");
+  if (process.env.EXPECTED_APP_ROLE)
+    expect(events[0].db_principal).toBe(process.env.EXPECTED_APP_ROLE);
+  expect(await count()).toBe(before + 1);
+});
+it("correlates a multi-record transaction and restricts policy editing to admins", async () => {
+  const a = await setting("feature.instant_payouts"),
+    p = (await get()).body.policies[0];
+  const operations = [
+    {

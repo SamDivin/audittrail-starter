@@ -164,3 +164,59 @@ it("allows exactly one racing optimistic update and audits only the winner", asy
     ];
   const r = await Promise.all([ops(change(30)), ops(change(45), "ines")]);
   expect(r.map((v) => v.status).sort()).toEqual([201, 409]);
+  expect(await count()).toBe(before + 1);
+});
+it("rejects contextless SQL and does not leak request-local metadata through the pool", async () => {
+  const a = await setting("security.session_minutes");
+  await expect(
+    service.db.query("UPDATE settings SET version=version+1 WHERE id=$1", [
+      a.id,
+    ]),
+  ).rejects.toThrow(/AUDIT_CONTEXT_REQUIRED/);
+  const context = await service.db.query<any>(
+    "SELECT nullif(current_setting('app.actor_id',true),'') AS actor",
+  );
+  expect(context.rows[0].actor).toBeNull();
+});
+it("records inserts and deletes, supports keyset filtering and neutralizes CSV formula cells", async () => {
+  let r = await post("records", {
+    kind: "settings",
+    id: "test.record",
+    label: "Temporary control",
+    value: { enabled: false },
+  });
+  expect(r.status).toBe(201);
+  r = await request(host)
+    .delete(base + "/records/settings/test.record")
+    .set("Authorization", "Bearer " + tokens.sam)
+    .send({ expectedVersion: 1 });
+  expect(r.status).toBe(200);
+  const rows = (await get("events?entity=test.record")).body.events;
+  expect(rows.map((v: any) => v.operation)).toEqual(["DELETE", "INSERT"]);
+  expect(rows[0].after_data).toBeNull();
+  expect(rows[1].before_data).toBeNull();
+  const filtered = (await get("events?before=" + rows[0].seq)).body.events;
+  expect(filtered.every((r: any) => BigInt(r.seq) < BigInt(rows[0].seq))).toBe(
+    true,
+  );
+  const csv = await get("export.csv?actor=ines", "leo");
+  expect(csv.status).toBe(200);
+  expect(csv.headers["content-disposition"]).toContain("audit-evidence.csv");
+  expect(csv.text).toContain("'=FORMULA test agent");
+});
+it("denies unauthenticated reads, auditor writes, actor spoofing and duplicate changeset operations", async () => {
+  expect((await request(host).get(base + "/workspace")).status).toBe(401);
+  const a = await setting("security.session_minutes"),
+    op = {
+      kind: "settings",
+      id: a.id,
+      value: { minutes: 10 },
+      expectedVersion: a.version,
+    };
+  expect((await ops([op], "leo")).status).toBe(403);
+  expect(
+    (await post("changesets", { actorId: "sam", operations: [op] }, "ines"))
+      .status,
+  ).toBe(400);
+  expect((await ops([op, op])).status).toBe(400);
+});

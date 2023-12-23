@@ -109,3 +109,58 @@ it("correlates a multi-record transaction and restricts policy editing to admins
     p = (await get()).body.policies[0];
   const operations = [
     {
+      kind: "settings",
+      id: a.id,
+      value: { enabled: true },
+      expectedVersion: a.version,
+    },
+    {
+      kind: "access_policies",
+      id: p.id,
+      value: {
+        allowedRoles: ["MANAGER", "FINANCE"],
+        requireSecondReviewer: true,
+      },
+      expectedVersion: p.version,
+    },
+  ];
+  expect((await ops(operations, "ines")).status).toBe(403);
+  const r = await ops(operations);
+  expect(r.status).toBe(201);
+  const records = (await get("events")).body.events.filter(
+    (e: any) => e.correlation_id === r.body.correlationId,
+  );
+  expect(records).toHaveLength(2);
+  expect(new Set(records.map((r: any) => r.entity_type)).size).toBe(2);
+});
+it("rolls both data and audit rows back when any changeset version is stale", async () => {
+  const a = await setting("feature.instant_payouts"),
+    b = await setting("security.session_minutes"),
+    before = await count();
+  const r = await ops([
+    {
+      kind: "settings",
+      id: a.id,
+      value: { enabled: false },
+      expectedVersion: a.version,
+    },
+    { kind: "settings", id: b.id, value: { minutes: 5 }, expectedVersion: 999 },
+  ]);
+  expect(r.status).toBe(409);
+  expect((await setting(a.id)).value).toEqual(a.value);
+  expect((await setting(a.id)).version).toBe(a.version);
+  expect(await count()).toBe(before);
+});
+it("allows exactly one racing optimistic update and audits only the winner", async () => {
+  const a = await setting("security.session_minutes"),
+    before = await count(),
+    change = (minutes: number) => [
+      {
+        kind: "settings",
+        id: a.id,
+        value: { minutes },
+        expectedVersion: a.version,
+      },
+    ];
+  const r = await Promise.all([ops(change(30)), ops(change(45), "ines")]);
+  expect(r.map((v) => v.status).sort()).toEqual([201, 409]);

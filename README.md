@@ -1,5 +1,7 @@
 # AuditTrail Starter
 
+> **Current repository status:** Public personal repository [SamDivin/audittrail-starter](https://github.com/SamDivin/audittrail-starter). [Publication and timeline provenance](docs/PUBLICATION.md). Earlier pending-publication notes below are retained local-handover snapshots, superseded by this record.
+
 **Month 24 / 48 · Q4 2023 retrospective curriculum · verified local implementation**
 
 Real **Next.js 16.4.6 App Router** static frontend, **NestJS 11** controllers and **PostgreSQL 17** integration. The historical month labels the curriculum, not the date of implementation. No Q4 remote publication is claimed yet.

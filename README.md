@@ -1,6 +1,6 @@
 # AuditTrail Starter
 
-> **Current repository status:** Public personal repository [SamDivin/audittrail-starter](https://github.com/SamDivin/audittrail-starter). [Publication and timeline provenance](docs/PUBLICATION.md). Earlier pending-publication notes below are retained local-handover snapshots, superseded by this record.
+**Repository:** [audittrail-starter](https://github.com/SamDivin/audittrail-starter) · **Public** · [Publication & timeline provenance](docs/PUBLICATION.md)
 
 **Month 24 / 48 · Q4 2023 retrospective curriculum · verified local implementation**
 
@@ -55,8 +55,6 @@ npm audit --audit-level=moderate
 Append-only is a guarantee against the application role, not a hostile database owner/superuser or compromised migration credential. A compromised application DB connection could supply false app.actor_id context; db_principal still identifies the actual login. Actor identity is therefore an authenticated application assertion, not a cryptographic attestation of an individual. Illustrative policy records do not alter the seeded demo login roles. No external SIEM, WORM storage, hash-chain/PKI proof, PII retention/redaction process or compliance certification is implemented. Business mutations and evidence are atomic, but reads are not independently audited in this starter. Reviewed migrations, owner credential isolation, backup/restore and security/load review are deployment work.
 
 Docker/Compose manifests are provided but were **not executed** in this sandbox. Rebuild the checked-in frontend export before packaging frontend changes. Provision production identity, reviewed schema migrations, a least-privilege runtime role, TLS, secret management, backup/restore drills, monitoring and independent load/security testing before using real data. The provided schema initialization is a demonstration bootstrap, not a production migration history.
-
-**Publication:** Pending renewed authentication. Planned personal owner `SamDivin`, visibility **Public**. No organization, Q4 remote, historical commit graph, PR or Issue has been created by this batch.
 
 ## Real PostgreSQL provisioning — separate owner and app login
 
